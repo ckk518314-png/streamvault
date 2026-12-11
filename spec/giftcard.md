@@ -1,4 +1,7 @@
-# Gift card protocol
+# Legacy scaffold example: gift card
+
+> This documents the cardano-init example retained for compatibility. It is
+> not StreamVault's primary protocol; see [`vesting.md`](vesting.md).
 
 > Example specification for the gift-card protocol shipped with this project.
 > Replace it with the specification of your own protocol.
