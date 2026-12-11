@@ -11,6 +11,7 @@ import {
 
 import { GiftCardContract } from "./contract.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
+import { VestingContract } from "./vesting.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
 // Settings deployment, and wiring up a provider + wallet. Importing this in a
@@ -218,6 +219,29 @@ export async function createGiftCardContractFromEnv(options: {
     settings: settings.ref,
   });
 
+  return { contract, settings, wallet, provider };
+}
+
+/** Wire up the wallet, shared Settings instance, and Settings-gated vesting contract. */
+export async function createVestingContractFromEnv(options: {
+  env: GiftCardEnv;
+  deployment: SettingsDeployment;
+}): Promise<{
+  contract: VestingContract;
+  settings: ProtocolSettings;
+  wallet: MeshWallet;
+  provider: ChainProvider;
+}> {
+  const { env, deployment } = options;
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+  const settings = new ProtocolSettings({ provider, wallet, network, deployment });
+  const contract = new VestingContract({
+    provider,
+    network,
+    wallet,
+    settings: settings.ref,
+  });
   return { contract, settings, wallet, provider };
 }
 

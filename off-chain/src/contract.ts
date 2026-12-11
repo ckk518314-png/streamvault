@@ -57,6 +57,11 @@ export type GiftCardValidators = {
   redeem: string;
 };
 
+/** Compiled code of the Settings-gated vesting spending validator. */
+export function getVestingValidator(blueprint: Blueprint): string {
+  return findValidator(blueprint, "vesting.spend");
+}
+
 /** A reference to the seed UTxO that parameterises a gift card. */
 export type SeedUtxo = {
   txHash: string;
@@ -133,6 +138,18 @@ export function getBundledValidators(): GiftCardValidators {
     );
   }
   return getGiftCardValidators(bundledBlueprint);
+}
+
+/** The vesting validator bundled at build time. */
+export function getBundledVestingValidator(): string {
+  if (bundledBlueprint === null) {
+    throw new Error(
+      "No blueprint was bundled into this build. Build the on-chain component " +
+        "(its `just build` writes ../blueprint/plutus.json), then run the " +
+        "off-chain `just build`.",
+    );
+  }
+  return getVestingValidator(bundledBlueprint);
 }
 
 /**

@@ -1,5 +1,5 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
-# the Settings protocol's pause flag
+# Off-chain component (MeshJS + contracts-library, beta) — StreamVault vesting
+# and the inherited gift-card scaffold, with claims gated by Settings
 # Part of streamvault
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
@@ -55,6 +55,22 @@ create token lovelace: _install
 # the protocol is paused.
 redeem txhash: _install
     npx tsx src/cli.ts redeem {{txhash}}
+
+# Lock ADA for a beneficiary over <startMs> to <endMs>, recoverable after <recoveryMs>.
+vesting-lock lovelace beneficiary startMs endMs recoveryMs: _install
+    npx tsx src/cli.ts vesting-lock {{lovelace}} {{beneficiary}} {{startMs}} {{endMs}} {{recoveryMs}}
+
+# Claim currently vested ADA from the live UTxO created by <latestTxHash>.
+vesting-claim txhash amount="all": _install
+    npx tsx src/cli.ts vesting-claim {{txhash}} {{amount}}
+
+# Recover the remaining ADA after recoveryTime, signed by the locker.
+vesting-recover txhash: _install
+    npx tsx src/cli.ts vesting-recover {{txhash}}
+
+# Show locked, cumulative vested and currently claimable ADA for a live UTxO.
+vesting-status txhash: _install
+    npx tsx src/cli.ts vesting-status {{txhash}}
 
 clean:
     @rm -rf node_modules dist

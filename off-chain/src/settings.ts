@@ -33,12 +33,13 @@ import { findSettingsUtxo, type GiftCardProvider, type SettingsRef } from "./con
 // (../on-chain/aiken.toml). Bump the two together.
 //
 // The protocol's Settings instance, driven through @contracts-library/meshjs
-// (beta). It holds one value, `{ pause_protocol: Bool }`, that the gift card's
-// `redeem` validator reads. Changing it takes two transactions: `propose` writes
-// the new value as pending, and `apply` makes it current once `applyDelay` ms
-// have passed since the proposal's validity window closed. The library gives
-// each transaction as Mesh `TxBuilder` parts; this module builds them, the same
-// way ./contract.ts builds the gift-card transactions.
+// (beta). It holds one value, `{ pause_protocol: Bool }`, read by gift-card
+// redemption and StreamVault vesting claims. Changing it takes two
+// transactions: `propose` writes the new value as pending, and `apply` makes
+// it current once `applyDelay` ms have passed since the proposal's validity
+// window closed. The library gives each transaction as Mesh `TxBuilder` parts;
+// this module builds them, the same way ./contract.ts and ./vesting.ts build
+// protocol transactions.
 //
 // Like ./contract.ts, this module has no Node-only dependencies.
 
@@ -61,7 +62,8 @@ export async function chainTime(fetcher: IFetcher): Promise<number> {
 /**
  * Everything needed to re-derive a Settings instance: its one-shot seed UTxO,
  * the key that may propose and apply changes, and the apply delay. Persist it
- * (see `saveDeployment` in ./node.ts); gift cards are bound to it.
+ * (see `saveDeployment` in ./node.ts); gift cards and vesting claims are
+ * bound to it.
  */
 export type SettingsDeployment = {
   seedUtxo: { txHash: string; outputIndex: number };
@@ -97,7 +99,7 @@ export function settingsScriptFor(deployment: SettingsDeployment) {
   return settingsTypedScript(settingsParams(deployment));
 }
 
-/** The settings NFT and address the gift card's `redeem` validator reads. */
+/** The Settings NFT and address bound to the gift-card and vesting validators. */
 export function settingsRefFor(
   deployment: SettingsDeployment,
   networkId: number,
