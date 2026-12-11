@@ -133,14 +133,29 @@ unaudited; keep its Aiken and npm package versions pinned together.
 
 ### Preprod deployment
 
-**Funding verified via Koios:** the wallet
+Deployment and transaction confirmations were verified with Koios on preprod.
+The deployer/beneficiary wallet
 [`addr_test1qqg29spmqrnzvvnh4hdq72vvyvj6qfc3tqw8x3zpaxztt9c8j6evxqaltgdque97jpdylnmnf3dc26qlt4uapjnjc7eql3tw9x`](https://preprod.cardanoscan.io/address/addr_test1qqg29spmqrnzvvnh4hdq72vvyvj6qfc3tqw8x3zpaxztt9c8j6evxqaltgdque97jpdylnmnf3dc26qlt4uapjnjc7eql3tw9x)
-has **10 ADA** (10,000,000 lovelace), from faucet transaction
+was funded with **10,000 tADA** (10,000,000,000 lovelace) by faucet
+transaction
 [`2a2a69233ab757152933ed7b7c25394ca7299ba154e32044e5056840d5168613`](https://preprod.cardanoscan.io/transaction/2a2a69233ab757152933ed7b7c25394ca7299ba154e32044e5056840d5168613).
 
-**Deployment pending:** this is below the 50 ADA funding threshold in the
-deployment brief and does not cover both the requested 10 ADA vesting lock and
-transaction fees after launching Settings. No Settings or vesting transactions
-were submitted. The Settings policy ID, vesting script address, and deployment
-transaction hashes will be recorded here after a sufficiently funded
-deployment.
+Settings was initialized with `pause_protocol = false`:
+
+- Settings script address:
+  [`addr_test1wqf44p4cq68kgpjf6ma6ykddfugjhzl4hsl75hke7kqxkpg0g4pqj`](https://preprod.cardanoscan.io/address/addr_test1wqf44p4cq68kgpjf6ma6ykddfugjhzl4hsl75hke7kqxkpg0g4pqj)
+- Settings NFT policy ID: `135a86b8068f640649d6fba259ad4f112b8bf5bc3fea5ed9f5806b05`
+  (asset name `settings`, hex `73657474696e6773`)
+- Initialization transaction:
+  [`eacfb4c861c724e4880e4432b97b3401ad0e400886f62e231bc5d0af8963efe2`](https://preprod.cardanoscan.io/transaction/eacfb4c861c724e4880e4432b97b3401ad0e400886f62e231bc5d0af8963efe2)
+
+A **10 ADA** vesting output was locked for the wallet above, starting at
+deployment time and ending 30 minutes later, with recovery available after one
+hour:
+
+- Vesting script address:
+  [`addr_test1wq48j3wg5dphal0ytcv96hl9cmg43rexq36s5rm9573lt4s4uasua`](https://preprod.cardanoscan.io/address/addr_test1wq48j3wg5dphal0ytcv96hl9cmg43rexq36s5rm9573lt4s4uasua)
+- Lock transaction:
+  [`796056b8df99fefc033a3e036555592931ea3af46af8dd11a0c1215db36ea489`](https://preprod.cardanoscan.io/transaction/796056b8df99fefc033a3e036555592931ea3af46af8dd11a0c1215db36ea489)
+- Claim transaction (886,922 lovelace accrued at submission):
+  [`98d91f630f6be3a2af17fa6bc4e215cc892c8353b7ced0ac2ef598356d882fdc`](https://preprod.cardanoscan.io/transaction/98d91f630f6be3a2af17fa6bc4e215cc892c8353b7ced0ac2ef598356d882fdc)

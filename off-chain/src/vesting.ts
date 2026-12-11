@@ -25,6 +25,7 @@ import {
   type VestedAsset,
   vestedQuantity,
   vestingDatumToData,
+  vestingScriptAddress,
 } from "@contracts-library/meshjs";
 
 import {
@@ -227,7 +228,13 @@ export class VestingContract {
     }
     const effectiveFrom = this.validFrom(options.validFrom ?? Date.now());
     const parts = claimParts({
-      vestingUtxo: utxo,
+      vestingUtxo: {
+        ...utxo,
+        output: {
+          ...utxo.output,
+          address: vestingScriptAddress(this.networkId),
+        },
+      },
       datum,
       validFrom: effectiveFrom,
       authorizer: options.authorizer,
@@ -236,7 +243,18 @@ export class VestingContract {
     if (!isSpendPart(librarySpend)) {
       throw new Error("ContractsLibrary claimParts returned no spend part");
     }
-    let continuationParts = remainingParts;
+    let continuationParts = isOutputPart(remainingParts[0])
+      ? [
+          {
+            ...remainingParts[0],
+            output: {
+              ...remainingParts[0].output,
+              address: utxo.output.address,
+            },
+          },
+          ...remainingParts.slice(1),
+        ]
+      : remainingParts;
     if (options.lovelace !== undefined) {
       const currentLocked = this.getLockedLovelace(utxo);
       const maxClaim = claimableAmount(datum, effectiveFrom, currentLocked);
@@ -287,7 +305,18 @@ export class VestingContract {
     if (validFrom <= datum.recoveryTime) {
       validFrom = this.builder.timeAt(this.builder.slotAt(datum.recoveryTime) + 1);
     }
-    const parts = cancelParts({ vestingUtxo: utxo, datum, validFrom, authorizer });
+    const parts = cancelParts({
+      vestingUtxo: {
+        ...utxo,
+        output: {
+          ...utxo.output,
+          address: vestingScriptAddress(this.networkId),
+        },
+      },
+      datum,
+      validFrom,
+      authorizer,
+    });
     const [librarySpend, ...remainingParts] = parts;
     if (!isSpendPart(librarySpend)) {
       throw new Error("ContractsLibrary cancelParts returned no spend part");

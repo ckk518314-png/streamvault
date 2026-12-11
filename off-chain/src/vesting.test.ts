@@ -1,10 +1,10 @@
-import { serializeData } from "@meshsdk/core";
+import { serializeData, TxBuilder } from "@meshsdk/core";
 import {
   cancelRedeemer,
   claimRedeemer,
   vestingDatumToData,
 } from "@contracts-library/meshjs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   claimableAmount,
@@ -108,5 +108,67 @@ describe("ContractsLibrary datum/redeemer encoding", () => {
   it("uses the public Claim and Cancel constructor encodings", () => {
     expect(serializeData(claimRedeemer(), "Mesh")).toBe("d87980");
     expect(serializeData(cancelRedeemer(), "Mesh")).toBe("d87a80");
+  });
+
+  it("uses the parameterized script address for Claims and recovery helpers", async () => {
+    const settings = {
+      policyId: "11".repeat(28),
+      tokenName: "73657474696e6773",
+      address:
+        "addr_test1wqf44p4cq68kgpjf6ma6ykddfugjhzl4hsl75hke7kqxkpg0g4pqj",
+    };
+    const contract = new VestingContract({
+      provider: {
+        fetchAddressUTxOs: async () => [
+          {
+            input: { txHash: "a".repeat(64), outputIndex: 0 },
+            output: {
+              address: settings.address,
+              amount: [{ unit: "lovelace", quantity: "1500000" }],
+              plutusData: "d87980",
+            },
+          },
+        ],
+      } as never,
+      wallet: {} as never,
+      network: "preview",
+      settings,
+    });
+    const vestingUtxo = {
+      input: { txHash: "b".repeat(64), outputIndex: 0 },
+      output: {
+        address: contract.address,
+        amount: [{ unit: "lovelace", quantity: TOTAL.toString() }],
+        plutusData: "d87980",
+      },
+    } as never;
+    const build = vi
+      .spyOn(TxBuilder.prototype, "build")
+      .mockRejectedValue(new Error("transaction parts assembled"));
+
+    try {
+      await expect(
+        contract.claim(vestingUtxo, datum, { validFrom: MID }),
+      ).rejects.toThrow("transaction parts assembled");
+      const claimParts = build.mock.calls[0]?.[0] ?? [];
+      expect(
+        claimParts.some(
+          (part) =>
+            typeof part === "object" &&
+            part !== null &&
+            !Array.isArray(part) &&
+            "kind" in part &&
+            part.kind === "output" &&
+            part.output.address === contract.address,
+        ),
+      ).toBe(true);
+
+      await expect(
+        contract.recover(vestingUtxo, datum, END + 1),
+      ).rejects.toThrow("transaction parts assembled");
+      expect(build).toHaveBeenCalledTimes(2);
+    } finally {
+      build.mockRestore();
+    }
   });
 });

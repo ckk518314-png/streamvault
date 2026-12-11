@@ -130,7 +130,10 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       : new YaciProvider(config.url);
   }
   if (config.kind === "koios") {
-    return new KoiosProvider(config.network, config.apiKey ?? "");
+    // An empty token is sent as `Authorization: Bearer`, which Koios rejects.
+    return config.apiKey
+      ? new KoiosProvider(config.network, config.apiKey)
+      : new KoiosProvider(config.network);
   }
   return new BlockfrostProvider(config.projectId);
 }
