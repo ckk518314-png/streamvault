@@ -5,6 +5,8 @@ locker deposits lovelace for a beneficiary; the beneficiary can claim vested
 funds over time, and the locker can recover the remainder after a recovery
 deadline. **Team member:** `suncoke`.
 
+**Hackathon pitch:** [PDF](pitch.pdf) · [Markdown source](pitch.md).
+
 ## Architecture
 
 | Component | Role |
