@@ -133,6 +133,14 @@ unaudited; keep its Aiken and npm package versions pinned together.
 
 ### Preprod deployment
 
-**Pending.** No preprod Settings instance or vesting deployment has been
-launched. Script addresses, policy IDs and transaction hashes will be added
-only after a real deployment.
+**Funding verified via Koios:** the wallet
+[`addr_test1qqg29spmqrnzvvnh4hdq72vvyvj6qfc3tqw8x3zpaxztt9c8j6evxqaltgdque97jpdylnmnf3dc26qlt4uapjnjc7eql3tw9x`](https://preprod.cardanoscan.io/address/addr_test1qqg29spmqrnzvvnh4hdq72vvyvj6qfc3tqw8x3zpaxztt9c8j6evxqaltgdque97jpdylnmnf3dc26qlt4uapjnjc7eql3tw9x)
+has **10 ADA** (10,000,000 lovelace), from faucet transaction
+[`2a2a69233ab757152933ed7b7c25394ca7299ba154e32044e5056840d5168613`](https://preprod.cardanoscan.io/transaction/2a2a69233ab757152933ed7b7c25394ca7299ba154e32044e5056840d5168613).
+
+**Deployment pending:** this is below the 50 ADA funding threshold in the
+deployment brief and does not cover both the requested 10 ADA vesting lock and
+transaction fees after launching Settings. No Settings or vesting transactions
+were submitted. The Settings policy ID, vesting script address, and deployment
+transaction hashes will be recorded here after a sufficiently funded
+deployment.
