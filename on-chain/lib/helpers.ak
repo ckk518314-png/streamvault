@@ -1,3 +1,5 @@
+use aiken/crypto.{VerificationKeyHash}
+use aiken/interval
 use cardano/address
 use cardano/assets.{add, from_lovelace, zero}
 use cardano/transaction.{
@@ -15,6 +17,26 @@ pub const test_settings_policy =
   #"11111111111111111111111111111111111111111111111111111111"
 
 pub const test_settings_token_name = "settings"
+
+/// Payment key hash of the default test beneficiary (e.g. a vesting schedule).
+pub const test_beneficiary: VerificationKeyHash =
+  #"22222222222222222222222222222222222222222222222222222222"
+
+pub const test_locker: VerificationKeyHash =
+  #"55555555555555555555555555555555555555555555555555555555"
+
+/// A key hash that is *not* the test beneficiary — used for wrong-signer tests.
+pub const test_stranger: VerificationKeyHash =
+  #"33333333333333333333333333333333333333333333333333333333"
+
+/// Dummy script hash for mock script-locked inputs/outputs in tests.
+pub const test_script_hash =
+  #"44444444444444444444444444444444444444444444444444444444"
+
+/// The mock script address built from `test_script_hash`.
+pub fn mock_script_address() -> address.Address {
+  address.from_script(test_script_hash)
+}
 
 pub fn mock_output_reference(index: Int) -> OutputReference {
   OutputReference {
@@ -48,7 +70,9 @@ pub fn mock_settings_input(pause_protocol: Bool) -> Input {
       address: address.from_script(test_settings_policy),
       value: from_lovelace(2_000_000)
         |> add(test_settings_policy, test_settings_token_name, 1),
-      datum: InlineDatum(SettingsDatum { current, next: None, next_apply: None }),
+      datum: InlineDatum(
+        SettingsDatum { current, next: None, next_apply: None },
+      ),
       reference_script: None,
     },
   }
@@ -57,4 +81,22 @@ pub fn mock_settings_input(pause_protocol: Bool) -> Input {
 /// A transaction carrying the Settings UTxO as a reference input.
 pub fn with_settings(tx: Transaction, pause_protocol: Bool) -> Transaction {
   Transaction { ..tx, reference_inputs: [mock_settings_input(pause_protocol)] }
+}
+
+/// A transaction valid from `lower_bound` (POSIX ms, inclusive) onwards.
+pub fn with_valid_from(tx: Transaction, lower_bound: Int) -> Transaction {
+  Transaction { ..tx, validity_range: interval.after(lower_bound) }
+}
+
+/// A transaction valid up to and including `upper_bound` (POSIX ms).
+pub fn with_valid_until(tx: Transaction, upper_bound: Int) -> Transaction {
+  Transaction { ..tx, validity_range: interval.before(upper_bound) }
+}
+
+/// A transaction whose extra signatories are exactly `signatories`.
+pub fn with_signatories(
+  tx: Transaction,
+  signatories: List<VerificationKeyHash>,
+) -> Transaction {
+  Transaction { ..tx, extra_signatories: signatories }
 }

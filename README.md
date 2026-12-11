@@ -61,6 +61,95 @@ just -f off-chain/Justfile redeem <create-tx-hash>
 
 The library is pre-release and not audited: its behavior and script hashes may change between v0.x versions.
 
+## StreamVault: linear vesting
+
+StreamVault locks lovelace at a script address and releases it to a single
+**beneficiary** linearly over a time window. The spending validator is
+[`on-chain/validators/vesting.ak`](on-chain/validators/vesting.ak); after
+`just build` it is available in the blueprint as `vesting.vesting.spend`,
+parameterised only by the Settings instance (see below).
+
+**Datum** (inline on the locked UTxO):
+
+| Field | Meaning |
+|---|---|
+| `beneficiary` | Payment `VerificationKeyHash` that must sign every spend. |
+| `total_amount` | Total lovelace vesting over the schedule. |
+| `start_time` / `end_time` | Schedule window, POSIX milliseconds. |
+| `claimed_amount` | Lovelace already claimed; starts at `0`. |
+
+**Redeemer**
+
+- `Claim { amount }` — withdraw `amount` lovelace that has vested.
+- `Cancel` — reclaim the whole locked UTxO, but only while the transaction
+  is provably *entirely before* `start_time` (finite upper validity bound
+  before the start), signed by the beneficiary, with no output back to the
+  script. Before the start nothing has vested, so a cancel cannot divert
+  unvested funds from the beneficiary; at/after the start `Cancel` always
+  fails and only `Claim` moves funds.
+
+**Claim rules** (all enforced on-chain):
+
+1. The transaction validity range's lower bound is at or after `start_time`
+   and is used as "now". Vested by then is
+   `total_amount * min(elapsed, duration) / duration` (integer division,
+   truncating toward zero).
+2. `amount > 0` and `claimed_amount + amount <= vested`.
+3. The beneficiary is among the transaction's extra signatories.
+4. A partial claim produces exactly one continuing output back to the spent
+   input's full address, with the same datum except `claimed_amount`
+   increased by `amount`, lovelace reduced by exactly `amount` (any
+   non-lovelace assets preserved). The final claim
+   (`claimed_amount + amount == total_amount`, possible once fully vested
+   at `end_time`) drains the UTxO and has no continuing output — so
+   integer-division dust is never stranded.
+5. The protocol is not paused (below).
+
+**Lock / claim flow**
+
+1. *Lock*: a locker pays `total_amount` lovelace to the `vesting` script
+   address (derived after applying the `settings_policy` /
+   `settings_token_name` parameters) with the inline datum above,
+   `claimed_amount = 0`. Locking itself is a plain payment gated by no
+   spend validation, like gift-card creation.
+2. *Claim*: build a transaction spending the locked UTxO with
+   `Claim { amount }`, the Settings UTxO attached as a reference input, and
+   a validity range starting at the intended "now"; the beneficiary signs.
+   Off-chain, [`off-chain/src/vesting.ts`](off-chain/src/vesting.ts)
+   mirrors the on-chain arithmetic in pure functions —
+   `vestedAmount(total, start, end, now)` and
+   `claimableAmount(datum, now)` (max(0, vested − claimed), clamped) — so
+   clients can pick `amount` knowing the validator will accept it. There is
+   no Mesh lock/claim transaction builder or CLI for vesting yet; only this
+   arithmetic (and the on-chain validator) is implemented.
+3. *Cancel*: before `start_time`, spend with `Cancel` instead, as above.
+
+**Settings pause**: `vesting` reuses the same contracts-library Settings
+instance as the gift card. At spend time it reads the Settings UTxO
+(reference input) via `protocol_settings.read`, bound by its parameters —
+never by the datum — and refuses to validate while `pause_protocol` is
+`true`. That freezes both claims and cancels; unpausing resumes them. Use
+the existing recipes: `just -f off-chain/Justfile settings-init`,
+`pause`, `unpause`.
+
+**Build & test**
+
+```bash
+just build   # builds on-chain (writes blueprint/plutus.json), then off-chain
+just test    # Aiken unit tests (incl. vesting) + off-chain vitest
+```
+
+On-chain vesting tests in `vesting.ak` cover a partial mid-vesting claim, a
+final draining claim, and failures for claiming before the start,
+over-claiming beyond vested, a wrong signer, a paused protocol, a
+continuing-output datum mismatch, plus cancel before/at the start.
+Off-chain tests for the arithmetic are in
+`off-chain/src/vesting.test.ts`.
+
+**Deployment status**: not deployed. Preprod deployment is pending a wallet
+funded with tADA (to launch/bind the Settings instance and fund test
+locks), so no script addresses or policy ids are listed here.
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:
