@@ -4,6 +4,7 @@ import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
@@ -29,13 +30,13 @@ export type Network = keyof typeof NETWORK_IDS;
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no Blockfrost project
 //     id is needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → talk to a public provider (Blockfrost), which needs
-//     BLOCKFROST_PROJECT_ID.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+//   • INDEXER_URL absent → use Koios or Blockfrost, selected with PROVIDER.
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; projectId: string };
+  | { kind: "blockfrost"; projectId: string }
+  | { kind: "koios"; network: "preprod" | "preview"; apiKey?: string };
 
 export type GiftCardEnv = {
   network: Network;
@@ -55,9 +56,10 @@ export type EnvResult =
  * already set in `process.env`.
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Connecting to Blockfrost (INDEXER_URL absent): requires BLOCKFROST_PROJECT_ID
- * and MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
- * default preview).
+ * Connecting publicly (INDEXER_URL absent): select PROVIDER=koios or
+ * blockfrost. MNEMONIC is required. Preprod defaults to Koios when no
+ * Blockfrost project id is set. CARDANO_NETWORK is optional (preview |
+ * preprod | mainnet; default preview).
  */
 export function loadEnv(
   envFiles = ["../.env", ".env.local", ".env"],
@@ -81,9 +83,27 @@ export function loadEnv(
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
   } else {
     const projectId = process.env.BLOCKFROST_PROJECT_ID ?? "";
-    if (!projectId)
-      missing.push("BLOCKFROST_PROJECT_ID (or start a local devnet: INDEXER_URL)");
-    provider = { kind: "blockfrost", projectId };
+    const requested = (process.env.PROVIDER ?? "").trim().toLowerCase();
+    const providerKind =
+      requested === "blockfrost" || requested === "koios"
+        ? requested
+        : network === "preprod" && !projectId
+          ? "koios"
+          : "blockfrost";
+
+    if (providerKind === "koios") {
+      if (network !== "preprod" && network !== "preview") {
+        missing.push("PROVIDER=koios supports preview or preprod");
+        provider = { kind: "blockfrost", projectId };
+      } else {
+        const apiKey = (process.env.KOIOS_API_KEY ?? "").trim();
+        provider = { kind: "koios", network, apiKey: apiKey || undefined };
+      }
+    } else {
+      if (!projectId)
+        missing.push("BLOCKFROST_PROJECT_ID (or set PROVIDER=koios)");
+      provider = { kind: "blockfrost", projectId };
+    }
   }
 
   // A signing wallet is needed in both modes.
@@ -108,6 +128,9 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return config.adminUrl
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
+  }
+  if (config.kind === "koios") {
+    return new KoiosProvider(config.network, config.apiKey ?? "");
   }
   return new BlockfrostProvider(config.projectId);
 }
