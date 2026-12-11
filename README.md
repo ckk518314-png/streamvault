@@ -47,10 +47,16 @@ just clean
 ```
 
 The on-chain build writes `blueprint/plutus.json` before the off-chain build
-bundles it. Tests are offline by default; the Yaci devnet integration test is
-skipped when no `INDEXER_URL` is configured. The off-chain commands use the
-shared root `.env` connection variables and `off-chain/.env.local` for secrets
-such as `MNEMONIC` and `BLOCKFROST_PROJECT_ID`. Never commit credentials.
+bundles it. Tests are offline by default; the Yaci devnet gift-card and vesting
+integration tests are skipped when no `INDEXER_URL` is configured or the
+blueprint is absent. Yaci DevKit has no aarch64 build on this build machine, so
+this environment uses the gated/skipped devnet e2e and preprod transactions as
+the live evidence. On x86_64, `just test` with a running devnet executes both
+integrations. The off-chain commands use the shared root `.env` connection
+variables and `off-chain/.env.local` for secrets such as `MNEMONIC`,
+`BLOCKFROST_PROJECT_ID`, and optional `KOIOS_API_KEY`. Never commit credentials.
+With no `INDEXER_URL`, set `PROVIDER=koios` or `PROVIDER=blockfrost`. Preprod
+defaults to Koios when `BLOCKFROST_PROJECT_ID` is unset.
 
 Launch Settings before using vesting transactions:
 

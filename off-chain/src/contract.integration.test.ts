@@ -1,14 +1,15 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { MeshWallet, YaciProvider } from "@meshsdk/core";
+import { deserializeAddress, MeshWallet, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import type { BuiltTx } from "@meshsdk/core";
 
-import { launchSettings, ProtocolSettings } from "./settings.js";
+import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
+import { VestingContract } from "./vesting.js";
 
 // End-to-end integration test against a real local devnet (Yaci DevKit):
 // launch a Settings instance, lock a gift card, pause the protocol (redeeming
@@ -151,5 +152,76 @@ async function poll<T>(
     await redeem.submit();
     await waitForTx(provider, redeem.txHash);
     expect(redeem.txHash).toMatch(/^[0-9a-f]{64}$/);
+  }, 600_000);
+});
+
+(canRun ? describe : describe.skip)("Vesting + Settings on a Yaci devnet", () => {
+  it("locks ADA and claims the vested remainder after the schedule advances", async () => {
+    const provider = new YaciProvider(indexerUrl, adminUrl);
+    const brewed = MeshWallet.brew();
+    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+    const wallet = new MeshWallet({
+      networkId: 0,
+      fetcher: provider,
+      submitter: provider,
+      key: { type: "mnemonic", words },
+    });
+    await wallet.init();
+    const address = await wallet.getChangeAddress();
+
+    await provider.addressTopup(address, "10000");
+    await poll(
+      () => provider.fetchAddressUTxOs(address),
+      (utxos) => utxos.length >= 1,
+    );
+
+    const network = await resolveNetwork(
+      {
+        network: "preview",
+        networkId: 0,
+        provider: { kind: "yaci", url: indexerUrl, adminUrl },
+        mnemonic: words,
+      },
+      provider,
+    );
+    const settingsInput = { provider, wallet, network };
+    const launch = await launchSettings({ ...settingsInput, applyDelay: 0 });
+    await waitForTx(provider, await signAndSubmit(launch.built));
+    const settings = new ProtocolSettings({
+      ...settingsInput,
+      deployment: launch.deployment,
+    });
+
+    const vesting = new VestingContract({
+      provider,
+      network,
+      wallet,
+      settings: settings.ref,
+    });
+    const now = await chainTime(provider);
+    const { pubKeyHash } = deserializeAddress(address);
+    if (!pubKeyHash) throw new Error("Yaci wallet address has no payment key hash");
+    const datum = {
+      beneficiary: { kind: "key" as const, hash: pubKeyHash },
+      locker: { kind: "key" as const, hash: pubKeyHash },
+      vesting: [{ policyId: "", assetName: "", total: 10_000_000n }],
+      startTime: now,
+      endTime: now + 10_000,
+      recoveryTime: now + 20_000,
+    };
+
+    const lock = await vesting.lock(datum);
+    await lock.sign();
+    await lock.submit();
+    await waitForTx(provider, lock.txHash);
+    expect(lock.txHash).toMatch(/^[0-9a-f]{64}$/);
+
+    await waitUntil(provider, datum.endTime + 1_000);
+    const live = await vesting.getVestingUtxo(lock.txHash);
+    const claim = await vesting.claim(live.utxo, live.datum, { lovelace: 2_000_000n });
+    await claim.sign();
+    await claim.submit();
+    await waitForTx(provider, claim.txHash, address);
+    expect(claim.txHash).toMatch(/^[0-9a-f]{64}$/);
   }, 600_000);
 });
