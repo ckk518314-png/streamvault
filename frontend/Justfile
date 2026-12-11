@@ -1,0 +1,13 @@
+default:
+    @just --list
+
+build:
+    @node --check server.mjs
+    @node --check app.js
+    @node --check vesting.mjs
+
+test:
+    @node --test vesting.test.mjs
+
+clean:
+    @echo "No generated frontend artifacts to clean."

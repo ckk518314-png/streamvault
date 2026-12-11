@@ -89,6 +89,29 @@ also exported from `off-chain/src/vesting.ts` for MeshJS clients. The
 ContractsLibrary ABI supports key and script credentials; the provided CLI
 currently accepts key beneficiary addresses.
 
+## Browser frontend
+
+Run the lightweight, read-only frontend against Cardano preprod:
+
+```bash
+cp frontend/.env.example frontend/.env
+just frontend
+```
+
+Open the local URL printed by the server (default `http://127.0.0.1:4173`).
+The app previews linear vesting schedules, calculates current vested and
+claimable ADA from values you enter, detects CIP-30 wallets, and displays the
+configured protocol status. It does not query chain balances or submit
+transactions. Wallet connection only requests the wallet's address; lock and
+claim transactions continue to use the CLI commands below.
+
+Edit `frontend/.env` to set preprod deployment details after deployment.
+`BLOCKFROST_PROJECT_ID` is optional and is never sent to the browser. The UI
+does not make provider requests, so it remains usable without a provider key.
+Unset script and Settings values display as pending deployment; an unset
+pause flag displays as unconfigured rather than assuming the protocol is
+paused or active.
+
 ## Attribution and deployment
 
 The project started from the
